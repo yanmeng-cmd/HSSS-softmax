@@ -1,0 +1,148 @@
+{
+  "profile": "HSSS-Softmax-block8",
+  "model_dtype": "float32",
+  "torch": "2.11.0+cu128",
+  "transformers": "4.45.2",
+  "scope": "Recorded full-test recovery experiments; not a fresh full evaluation of this release candidate.",
+  "rows": [
+    {
+      "task": "imdb",
+      "context": 1024,
+      "metric": "macro_f1",
+      "baseline": {
+        "accuracy": 0.94276,
+        "macro_f1": 0.9427472551725838,
+        "correct": 23569,
+        "examples": 25000,
+        "pruning_rate": null
+      },
+      "hsss": {
+        "accuracy": 0.90108,
+        "macro_f1": 0.9006371499520923,
+        "correct": 22527,
+        "examples": 25000,
+        "pruning_rate": 0.8011115790445033
+      },
+      "hsss_sft": {
+        "accuracy": 0.93028,
+        "macro_f1": 0.9301742302701592,
+        "correct": 23257,
+        "examples": 25000,
+        "pruning_rate": 0.7884427449597781
+      }
+    },
+    {
+      "task": "imdb",
+      "context": 2048,
+      "metric": "macro_f1",
+      "baseline": {
+        "accuracy": 0.94288,
+        "macro_f1": 0.9428672135909892,
+        "correct": 23572,
+        "examples": 25000,
+        "pruning_rate": null
+      },
+      "hsss": {
+        "accuracy": 0.9008,
+        "macro_f1": 0.9003510721732819,
+        "correct": 22520,
+        "examples": 25000,
+        "pruning_rate": 0.8010101340530248
+      },
+      "hsss_sft": {
+        "accuracy": 0.92948,
+        "macro_f1": 0.9293667606777052,
+        "correct": 23237,
+        "examples": 25000,
+        "pruning_rate": 0.7883442208324907
+      }
+    },
+    {
+      "task": "wiki",
+      "context": 1024,
+      "metric": "top1_accuracy",
+      "baseline": {
+        "top1_accuracy": 0.64006902019307,
+        "top1_correct": 27450,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 281,
+        "pruning_rate": null
+      },
+      "hsss": {
+        "top1_accuracy": 0.6008720794664926,
+        "top1_correct": 25769,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 281,
+        "pruning_rate": 0.6978991992970839
+      },
+      "hsss_sft": {
+        "top1_accuracy": 0.6397658909667491,
+        "top1_correct": 27437,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 281,
+        "pruning_rate": 0.695251288118253
+      }
+    },
+    {
+      "task": "wiki",
+      "context": 2048,
+      "metric": "top1_accuracy",
+      "baseline": {
+        "top1_accuracy": 0.6463647810474281,
+        "top1_correct": 27720,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 140,
+        "pruning_rate": null
+      },
+      "hsss": {
+        "top1_accuracy": 0.603880054096908,
+        "top1_correct": 25898,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 140,
+        "pruning_rate": 0.710955317197993
+      },
+      "hsss_sft": {
+        "top1_accuracy": 0.6429137713939281,
+        "top1_correct": 27572,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 140,
+        "pruning_rate": 0.7091190324161516
+      }
+    },
+    {
+      "task": "wiki",
+      "context": 4096,
+      "metric": "top1_accuracy",
+      "baseline": {
+        "top1_accuracy": 0.6479736977102084,
+        "top1_correct": 27789,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 70,
+        "pruning_rate": null
+      },
+      "hsss": {
+        "top1_accuracy": 0.6040899127920534,
+        "top1_correct": 25907,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 70,
+        "pruning_rate": 0.7162201475485778
+      },
+      "hsss_sft": {
+        "top1_accuracy": 0.6441962411975937,
+        "top1_correct": 27627,
+        "masked_tokens": 42886,
+        "input_tokens": 286177,
+        "num_windows": 70,
+        "pruning_rate": 0.7152845913208157
+      }
+    }
+  ]
+}

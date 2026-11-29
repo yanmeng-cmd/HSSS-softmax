@@ -2031,59 +2031,11 @@ def summarize_profile(cfg: SoftmaxModelConfig) -> str:
 
 
 def print_output_field_guide() -> None:
-    print("输出字段说明")
-    print(
-        "profile            : 当前精度档位，"
-        "doc_adaptive_desc8_q6_special4 / "
-        "doc_adaptive_desc9_q7_special4 / "
-        "doc_adaptive_desc9_q7_special4_block4 / custom"
-    )
-    print("input_format       : 输入格式，fp16 或 bf16")
-    print("lane_count         : 内部并行 lane 数，是当前文档的核心并行参数")
-    print("bus_width          : 外部接口总线位宽；缺省时按 lane_count * elem_width 推导")
-    print("block_size         : 一个 block 包含的元素数；缺省时等于 lane_count")
-    print("row_len            : 一行 softmax 输入里包含的元素个数")
-    print("fx_format          : 模块1输出的 base-2 域内部定点格式 Qm.n")
-    print("y_format           : 模块3使用的 y 域定点格式 Qm.n")
-    print("exp_pwl_mode       : 2^v 近似模式；当前仅保留文档冻结的 DOC=整段割线+3/16三角补偿")
-    print("prune_threshold    : 固定元素剪枝门限；当 adaptive_prune_mode=fixed 时生效")
-    print("adaptive_prune_mode: 元素剪枝策略；fixed 或 block_c2_two_level")
-    print("adaptive_c2_threshold: 两段自适应的 A 值，当前 block 满足 c2<=A 时切到激进档")
-    print("elem_prune_mode    : 元素级剪枝判定模式；默认 floor_int，对应补码高位直接比较")
-    print("block_prune        : block 级剪枝开关")
-    print("block_prune_threshold: block 级剪枝门限；缺省时自动按 -(sum_frac_width + clog2(block_size)) 派生")
-    print("log2e_shift_terms  : 用移位加减近似 log2(e) 的项")
-    print("row_ctx            : 模块5写出的最小行级上下文 {blk_total, m_global_final, sum_global_final_raw}")
-    print("normalized_row_sum : 模块6行启动阶段对分母规格化后的 M * 2^E")
-    print("denom_k / denom_delta: 模块6本地缓存的分母补偿量")
-    print("max_abs_error      : 近似 softmax 与精确 softmax 的最大绝对误差")
-    print("mean_abs_error     : 行内平均绝对误差，可视作单行 MAE")
-    print("mse                : 行内均方误差")
-    print("approx_probs       : 当前硬件近似模型输出的 softmax 概率")
-    print("reference_probs    : 精确浮点 softmax 概率，用作基线")
+    print("Output fields: profile, input_format, lane_count, bus_width, block_size, row_len, fx_format, y_format, exp_pwl_mode, prune_threshold, adaptive_prune_mode, block_prune_threshold, log2e_shift_terms, max_abs_error, mean_abs_error, mse, approx_probs, reference_probs")
 
 
 def print_batch_field_guide() -> None:
-    print("批量评估字段说明")
-    print("profile            : 当前评估使用的精度档位")
-    print("num_rows           : 参与统计的输入行数量")
-    print("row_len            : 每一行的元素个数，也就是一次 softmax 的类别数/长度")
-    print("seed               : 随机数据种子")
-    print("value_range        : 随机生成输入数据的取值范围")
-    print("topk_match_counts  : approx 与 reference 的 top-k 排序索引完全一致的行数")
-    print("topk_match_rates   : 上述 top-k 一致率")
-    print("top1_match_count   : 近似 softmax 与精确 softmax 的 top1 一致行数")
-    print("top1_match_rate    : top1 一致率，可理解为这里的“分类准确率”")
-    print("mae               : 所有概率点的平均绝对误差")
-    print("mse               : 所有概率点的平均均方误差")
-    print("avg_max_abs_error  : 对每一行 max_abs_error 再求平均")
-    print("avg_mean_abs_error : 对每一行 mean_abs_error 再求平均")
-    print("global_max_abs_err : 所有行里出现过的最大绝对误差")
-    print("avg_l1_error       : 每一行所有概率绝对误差求和，再对所有行求平均")
-    print("avg_prob_sum       : 近似 softmax 概率和的平均值，理想情况下接近 1")
-    print("avg_prob_sum_error : 概率和偏离 1 的平均绝对值")
-    print("block_pruned_*     : 整块剪枝命中的 block/元素统计")
-    print("说明               : 当前“准确率”指 top1_match_rate，不是 top-k 全集准确率")
+    print("Output fields: num_rows, row_len, seed, top1_match_rate, topk_match_rates, mae, mse, avg_l1_error, avg_prob_sum, block_pruned_blocks")
 
 
 def print_result_summary(profile: str, cfg: SoftmaxModelConfig, result: SoftmaxRowResult) -> None:
@@ -2422,36 +2374,36 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--workload",
         choices=("uniform", "bert-base", "mobilevit"),
         default="uniform",
-        help="随机数据生成时参考的 softmax workload 类型",
+        help='Workload.',
     )
     parser.add_argument(
         "--dataset-file",
         type=str,
-        help="从文件读取真实或预先导出的 logits；每行支持 CSV 或 JSON 数组",
+        help='Dataset file.',
     )
     parser.add_argument(
         "--eval-rows",
         type=int,
         default=0,
-        help="批量评估的随机输入行数量；为 0 时表示只跑单行",
+        help='Eval rows.',
     )
     parser.add_argument(
         "--eval-min",
         type=float,
         default=-8.0,
-        help="批量评估随机输入的最小值",
+        help='Eval min.',
     )
     parser.add_argument(
         "--eval-max",
         type=float,
         default=8.0,
-        help="批量评估随机输入的最大值",
+        help='Eval max.',
     )
     parser.add_argument(
         "--num-workers",
         type=int,
         default=1,
-        help="批量评估时的并行进程数；1 表示串行",
+        help='Num workers.',
     )
     parser.add_argument(
         "--precision-profile",
@@ -2462,23 +2414,23 @@ def build_arg_parser() -> argparse.ArgumentParser:
             "doc_adaptive_desc9_q7_special4_block4",
         ),
         default="custom",
-        help="选择单次运行的精度档位；custom 表示完全使用命令行参数",
+        help='Precision profile.',
     )
     parser.add_argument(
         "--compare-precision",
         action="store_true",
-        help="同时运行默认的 doc_adaptive_desc8_q6_special4 与 custom，并打印对比结果",
+        help='Compare precision.',
     )
     parser.add_argument(
         "--compare-profiles",
         type=str,
         default="",
-        help="逗号分隔的 profile 列表；为空时 --compare-precision 默认使用 doc_adaptive_desc8_q6_special4,custom",
+        help='Compare profiles.',
     )
     parser.add_argument(
         "--explain-output",
         action="store_true",
-        help="打印摘要字段含义，便于理解输出内容",
+        help='Explain output.',
     )
     parser.add_argument("--input-format", choices=("fp16", "bf16"), default="fp16")
     parser.add_argument(
@@ -2508,44 +2460,44 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--sum-use-buffered-descriptor",
         action="store_true",
-        help="模块4分母求和路径直接消费压缩后的 descriptor，而不是回退到未压缩 y",
+        help='Sum use buffered descriptor.',
     )
     parser.add_argument("--prune-threshold", type=float, default=-10.0)
     parser.add_argument(
         "--adaptive-prune-mode",
         choices=("fixed", "block_c2_two_level"),
         default="fixed",
-        help="元素剪枝策略；fixed 为固定门限，block_c2_two_level 为按 c2 做 block-local 两段自适应",
+        help='Adaptive prune mode.',
     )
     parser.add_argument(
         "--adaptive-c2-threshold",
         type=int,
         default=3,
-        help="两段自适应中的 A 值；当 c2<=A 时切到 aggressive 门限",
+        help='Adaptive c2 threshold.',
     )
     parser.add_argument(
         "--adaptive-tau-aggressive",
         type=int,
         default=-2,
-        help="两段自适应中的激进元素门限",
+        help='Adaptive tau aggressive.',
     )
     parser.add_argument(
         "--adaptive-tau-conservative",
         type=int,
         default=-4,
-        help="两段自适应中的保守元素门限",
+        help='Adaptive tau conservative.',
     )
     parser.add_argument(
         "--elem-prune-compare-mode",
         choices=("full_y", "floor_int", "trunc_int"),
         default="floor_int",
-        help="元素剪枝比较方式；默认 floor_int，对应补码定点高位直接比较，硬件最简单",
+        help='Elem prune compare mode.',
     )
     parser.add_argument(
         "--block-prune-threshold",
         type=float,
         default=None,
-        help="显式指定 block 门限；省略时自动按 -(sum_frac_width + clog2(block_size)) 派生",
+        help='Block prune threshold.',
     )
     parser.add_argument("--disable-block-prune", action="store_true")
     parser.add_argument("--exp-pwl-mode", choices=("DOC",), default="DOC")
@@ -2553,7 +2505,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--topk-values",
         type=str,
         default="1,3,5",
-        help="逗号分隔 top-k 列表，例如 1,3,5",
+        help='Topk values.',
     )
     parser.add_argument(
         "--log2e-shifts",

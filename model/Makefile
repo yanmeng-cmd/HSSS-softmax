@@ -1,5 +1,5 @@
 SHELL := /usr/bin/env bash
-.SHELLFLAGS := -eu -o pipefail -c
+.SHELLFLAGS := -e -o pipefail -c
 
 BOOTSTRAP_PYTHON ?= python3
 MODEL_ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))

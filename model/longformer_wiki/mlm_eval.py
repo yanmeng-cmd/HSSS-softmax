@@ -185,7 +185,10 @@ def load_model_and_tokenizer(args: argparse.Namespace):
     device = resolve_device(args.device)
     dtype = resolve_dtype(args.model_dtype, device)
 
+    from longformer_common import MODEL_REVISIONS
+    revision = MODEL_REVISIONS.get(args.model)
     load_kwargs = {
+        "revision": revision,
         "torch_dtype": dtype,
         "local_files_only": args.local_files_only,
         "trust_remote_code": args.trust_remote_code,
@@ -215,6 +218,7 @@ def load_model_and_tokenizer(args: argparse.Namespace):
 
     tokenizer = AutoTokenizer.from_pretrained(
         args.model,
+        revision=revision,
         local_files_only=args.local_files_only,
         trust_remote_code=args.trust_remote_code,
     )

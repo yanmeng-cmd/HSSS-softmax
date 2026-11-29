@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict, replace
+import json
+from pathlib import Path
 import math
 import time
 from typing import List
@@ -231,6 +234,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--text-column", type=str, default="text", help="dataset text column")
     parser.add_argument("--text-file", type=str, default="", help="read a local long-text file instead of a dataset")
     parser.add_argument("--text-encoding", type=str, default="utf-8", help="encoding for --text-file")
+    parser.add_argument("--include-sft", action="store_true")
+    parser.add_argument("--sft-model", default="")
+    parser.add_argument("--adaptation-steps", type=int, default=64)
+    parser.add_argument("--output", default="")
     return parser
 
 
@@ -294,11 +301,19 @@ def run_profile(args: argparse.Namespace, model, windows, device, profile: str) 
 def main() -> None:
     parser = build_parser()
     args = parser.parse_args()
+    if args.include_sft and (args.exact or args.model_dtype not in ("auto", "float32", "fp32")):
+        parser.error("SFT comparison requires float32 weights and the comparison profiles")
+    if args.include_sft:
+        args.compare = True
+        args.model_dtype = "float32"
     profiles = parse_profiles(args)
     configure_torch_threads(args.torch_num_threads, args.torch_inter_op_threads)
 
     print(f"Loading {args.model}...")
     model, tokenizer, device, dtype = load_model_and_tokenizer(args)
+    if device.type == "cuda":
+        from longformer_common.cuda_softmax import enable_cuda_hsss
+        enable_cuda_hsss()
     print(f"model_device    : {device}")
     print(f"model_dtype     : {dtype}")
     print(f"profiles        : {', '.join(profiles)}")
@@ -335,6 +350,28 @@ def main() -> None:
             exact_loss = result.mlm_loss
             exact_result = result
         print_result(result, exact_baseline=exact_result, exact_loss_value=exact_loss)
+
+    if args.include_sft:
+        if dtype != torch.float32:
+            raise ValueError("SFT comparison requires --model-dtype float32")
+        from transformers import AutoModelForMaskedLM
+        from longformer_common.adaptation import ensure_checkpoint
+        checkpoint = ensure_checkpoint("wiki", args.model, tokenizer, args, device, args.profile)
+        args.sft_model = str(checkpoint)
+        adapted = AutoModelForMaskedLM.from_pretrained(
+            checkpoint, local_files_only=True, torch_dtype=torch.float32).to(device).eval()
+        result = run_profile(args, adapted, windows, device, args.profile)
+        result = replace(result, profile="HSSS (SFT)")
+        results.append(result)
+        print_result(result, exact_baseline=exact_result, exact_loss_value=exact_loss)
+
+    if args.output:
+        payload = {"args": vars(args), "results": [
+            {**asdict(item), "top1_accuracy": item.top1_accuracy,
+             "top5_accuracy": item.top5_accuracy} for item in results]}
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(payload, indent=2) + "\n")
 
     if len(results) > 1 and exact_loss is not None:
         print("\nsummary:")

@@ -205,8 +205,10 @@ def download_model(model: str, max_workers: int, endpoints: str, retries: int) -
         for attempt in range(1, retries + 1):
             try:
                 print(f"model_endpoint: {endpoint} [attempt {attempt}/{retries}]")
+                from longformer_common import MODEL_REVISIONS
                 path = snapshot_download(
                     repo_id=model,
+                    revision=MODEL_REVISIONS.get(model),
                     cache_dir=str(HF_HUB_CACHE_DIR),
                     allow_patterns=MODEL_ALLOW_PATTERNS,
                     max_workers=max_workers,

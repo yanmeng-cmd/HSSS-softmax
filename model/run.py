@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import selectors
 import shutil
 import socket
@@ -178,7 +177,7 @@ def public_output_text(text: str) -> str:
 def fmt_percent(value: float | None) -> str:
     if value is None:
         return "-"
-    return f"{100.0 * value:.2f}%"
+    return f"{100.0 * value:.3f}%"
 
 
 def print_table(headers: list[str], rows: list[list[str]]) -> None:
@@ -414,68 +413,11 @@ def fail_if_needed(returncode: int, log_path: Path) -> None:
     raise SystemExit(returncode)
 
 
-def parse_context(args: list[str]) -> tuple[str, int]:
-    token = args[0].lower() if args else env_value("CONTEXT", "4k").lower()
+def parse_context(args: list[str], default: str = "4k") -> tuple[str, int]:
+    token = args[0].lower() if args else env_value("CONTEXT", default).lower()
     if token not in CONTEXTS:
         raise SystemExit(f"unknown context {token!r}; use 1k, 2k, or 4k")
     return token, CONTEXTS[token]
-
-
-def parse_pruning_percent(stats_line: str) -> float | None:
-    match = re.search(r"\((\d+(?:\.\d+)?)%\)", stats_line)
-    if not match:
-        return None
-    return float(match.group(1)) / 100.0
-
-
-def parse_wiki_log(log_path: Path, approx_profile: str) -> dict[str, dict]:
-    blocks: dict[str, dict] = {}
-    current: str | None = None
-    for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            current = stripped.strip("[]")
-            blocks.setdefault(current, {})
-            continue
-        if current is None or ":" not in stripped:
-            continue
-        key, value = [part.strip() for part in stripped.split(":", 1)]
-        if key in {"mlm_loss", "masked_ppl", "top1_accuracy", "top5_accuracy"}:
-            try:
-                blocks[current][key] = float(value)
-            except ValueError:
-                pass
-        elif key == "softmax_stats":
-            blocks[current]["pruning"] = parse_pruning_percent(value)
-    return {"exact": blocks.get("exact", {}), "approx": blocks.get(approx_profile, {})}
-
-
-def print_wiki_summary(context_label: str, parsed: dict[str, dict], max_eval_tokens: str) -> None:
-    exact = parsed["exact"]
-    approx = parsed["approx"]
-    print()
-    print("Longformer WikiText-2 MLM summary")
-    print_table(
-        ["Context", "Tokens", "Metric", "Exact", "Approx.", "Pruning"],
-        [
-            [
-                context_label.upper(),
-                max_eval_tokens,
-                "Top-1",
-                fmt_percent(exact.get("top1_accuracy")),
-                fmt_percent(approx.get("top1_accuracy")),
-                fmt_percent(approx.get("pruning")),
-            ],
-            [
-                context_label.upper(),
-                max_eval_tokens,
-                "Top-5",
-                fmt_percent(exact.get("top5_accuracy")),
-                fmt_percent(approx.get("top5_accuracy")),
-                fmt_percent(approx.get("pruning")),
-            ],
-        ],
-    )
 
 
 def run_longformer_wiki(args: list[str]) -> None:
@@ -484,6 +426,7 @@ def run_longformer_wiki(args: list[str]) -> None:
         return
     ensure_environment_ready("longformer wiki")
     context_label, context = parse_context(args)
+    result_path = RESULTS_DIR / f"longformer_wiki_{context_label}_{timestamp()}.json"
     max_eval_tokens = env_value("MAX_EVAL_TOKENS", "0")
     profile = resolve_profile(env_value("PROFILE", PROFILE))
     stamp = timestamp()
@@ -493,9 +436,9 @@ def run_longformer_wiki(args: list[str]) -> None:
         str(ROOT / "longformer_wiki" / "eval_mlm.py"),
         "--compare",
         "--device",
-        env_value("DEVICE", "cpu"),
+        env_value("DEVICE", "auto"),
         "--model-dtype",
-        env_value("MODEL_DTYPE", "auto"),
+        env_value("MODEL_DTYPE", "float32"),
         "--torch-num-threads",
         env_value("TORCH_THREADS", "0"),
         "--torch-inter-op-threads",
@@ -511,6 +454,12 @@ def run_longformer_wiki(args: list[str]) -> None:
         "--profile",
         profile,
     ]
+    command += ["--include-sft", "--output", str(result_path)]
+    if os.environ.get("SFT_MODEL"):
+        command += ["--sft-model", os.environ["SFT_MODEL"]]
+    if os.environ.get("SFT_STEPS"):
+        command += ["--adaptation-steps", os.environ["SFT_STEPS"]]
+    os.environ.setdefault("STREAM_LOGS", "0")
     if env_flag("LOCAL_FILES_ONLY", True):
         command.append("--local-files-only")
 
@@ -521,56 +470,39 @@ def run_longformer_wiki(args: list[str]) -> None:
     fail_if_needed(returncode, log_path)
     if env_flag("DRY_RUN", False):
         return
-    parsed = parse_wiki_log(log_path, profile)
-    print_wiki_summary(context_label, parsed, max_eval_tokens)
+    print_longformer_results("wiki", context_label, result_path)
 
 
-def print_imdb_summary(context_label: str, result_path: Path) -> None:
-    payload = json.loads(result_path.read_text(encoding="utf-8"))
-    results = {item["profile"]: item for item in payload["results"]}
-    exact = results.get("exact", {})
-    approx_profiles = [profile for profile in results if profile != "exact"]
-    rows: list[list[str]] = []
-    for profile in sorted(approx_profiles):
-        approx = results[profile]
-        agreement = approx.get("agreement_vs_exact")
-        softmax = approx.get("softmax_stats") or {}
-        rows.append(
-            [
-                context_label.upper(),
-                str(approx.get("examples", exact.get("examples", "-"))),
-                fmt_percent(exact.get("accuracy")),
-                fmt_percent(approx.get("accuracy")),
-                fmt_percent(exact.get("macro_f1")),
-                fmt_percent(approx.get("macro_f1")),
-                fmt_percent(agreement),
-                fmt_percent(softmax.get("total_pruned_rate")),
-                compact_profile(profile),
-            ]
-        )
-
-    print()
-    print("Longformer IMDB summary")
-    print_table(
-        ["Context", "Samples", "Exact Acc.", "Approx. Acc.", "Exact F1", "Approx. F1", "Agreement", "Pruning", "Profile"],
-        rows,
-    )
-
-
-def default_imdb_samples(context: int) -> str:
-    if context in {1024, 2048}:
-        return "5000"
-    return "0"
+def print_longformer_results(task: str, context: str, result_path: Path) -> None:
+    payload = json.loads(result_path.read_text())
+    rows = []
+    for item in payload["results"]:
+        profile = item["profile"]
+        label = "Baseline" if profile == "exact" else "HSSS (SFT)" if profile == "HSSS (SFT)" else "HSSS"
+        stats = item.get("softmax_stats") or {}
+        if task == "imdb":
+            rows.append([label, str(item["examples"]), fmt_percent(item["accuracy"]),
+                         fmt_percent(item["macro_f1"]), fmt_percent(stats.get("total_pruned_rate"))])
+        else:
+            rows.append([label, str(item["masked_tokens"]), fmt_percent(item["top1_accuracy"]),
+                         fmt_percent(item["top5_accuracy"]), fmt_percent(stats.get("total_pruned_rate"))])
+    print(f"\n{task.upper()} {context.upper()}")
+    headers = ["Method", "Samples", "Accuracy", "Macro-F1", "Pruning"] if task == "imdb" else [
+        "Method", "Masked tokens", "Top-1", "Top-5", "Pruning"]
+    print_table(headers, rows)
+    print(f"results : {result_path}")
 
 
 def run_longformer_imdb(args: list[str]) -> None:
     if args and args[0].lower() == "env":
         setup_environment("longformer imdb")
         return
+    context_label, context = parse_context(args, default="2k")
+    if context not in (1024, 2048):
+        raise SystemExit("IMDb supports 1k and 2k only; WikiText also supports 4k")
     ensure_environment_ready("longformer imdb")
-    context_label, context = parse_context(args)
     profile = resolve_profile(env_value("PROFILE", PROFILE))
-    max_samples = env_value("MAX_SAMPLES", default_imdb_samples(context))
+    max_samples = env_value("MAX_SAMPLES", "0")
     stamp = timestamp()
     result_path = RESULTS_DIR / f"longformer_imdb_{context_label}_{stamp}.json"
     log_path = LOG_DIR / f"longformer_imdb_{context_label}_{stamp}.log"
@@ -579,9 +511,9 @@ def run_longformer_imdb(args: list[str]) -> None:
         str(ROOT / "longformer_imdb" / "eval_imdb.py"),
         "--compare",
         "--device",
-        env_value("DEVICE", "cpu"),
+        env_value("DEVICE", "auto"),
         "--model-dtype",
-        env_value("MODEL_DTYPE", "auto"),
+        env_value("MODEL_DTYPE", "float32"),
         "--torch-num-threads",
         env_value("TORCH_THREADS", "12"),
         "--torch-inter-op-threads",
@@ -607,6 +539,12 @@ def run_longformer_imdb(args: list[str]) -> None:
         "--output",
         str(result_path),
     ]
+    command.append("--include-sft")
+    if os.environ.get("SFT_MODEL"):
+        command += ["--sft-model", os.environ["SFT_MODEL"]]
+    if os.environ.get("SFT_STEPS"):
+        command += ["--adaptation-steps", os.environ["SFT_STEPS"]]
+    os.environ.setdefault("STREAM_LOGS", "0")
     if env_flag("LOCAL_FILES_ONLY", True):
         command.append("--local-files-only")
 
@@ -617,13 +555,12 @@ def run_longformer_imdb(args: list[str]) -> None:
     fail_if_needed(returncode, log_path)
     if env_flag("DRY_RUN", False):
         return
-    print(f"results : {result_path}")
-    print_imdb_summary(context_label, result_path)
+    print_longformer_results("imdb", context_label, result_path)
 
 
 def run_longformer(args: list[str]) -> None:
     if not args:
-        raise SystemExit("usage: make longformer wiki|imdb 1k|2k|4k")
+        raise SystemExit("usage: make longformer imdb 1k|2k; make longformer wiki 1k|2k|4k")
     task = args[0].lower()
     rest = args[1:]
     if task == "env":
@@ -677,7 +614,7 @@ def fmt_bert_metric(task: str, metric_name: str, value: float | None) -> str:
         return f"{value:.2f}"
     if metric_name in {"MCC", "Pearson", "Spearman"}:
         return f"{100.0 * value:.2f}"
-    return f"{100.0 * value:.2f}%"
+    return f"{100.0 * value:.3f}%"
 
 
 def print_bert_summary(result_path: Path) -> None:
@@ -870,7 +807,7 @@ def print_help() -> None:
   make longformer wiki env
   make longformer wiki 1k|2k|4k [MAX_EVAL_TOKENS=0]
   make longformer imdb env
-  make longformer imdb 1k|2k|4k [MAX_SAMPLES=5000|0]
+  make longformer imdb 1k|2k [MAX_SAMPLES=0]
   make env
   make download wiki|imdb
   make package
@@ -884,6 +821,10 @@ Common knobs:
   STREAM_LOGS=1              # default; stream child output while saving logs
   STREAM_LOGS=0              # quieter mode with heartbeat and log path only
   HEARTBEAT_SEC=30           # status interval while logs are written to file
+  DEVICE=auto               # CUDA when available, otherwise CPU
+  MODEL_DTYPE=float32        # reproducible recovery comparison
+  SFT_MODEL=/path/to/model   # optional existing recovery checkpoint
+  SFT_STEPS=<n>             # override recovery updates; defaults: IMDb 256, WikiText 64
   TORCH_THREADS=<n>
 """
     )

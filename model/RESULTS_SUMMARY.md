@@ -1,12 +1,7 @@
-# Longformer Results
-
-Profile: `HSSS-Softmax-block8`.
-
-| Evaluation | Context | Metric | Exact | Approx. | Softmax-entry Pruning |
-|---|---:|---|---:|---:|---:|
-| IMDB classification | 1K | Macro-F1 | 94.84% | 90.75% | 80.24% |
-| IMDB classification | 2K | Macro-F1 | 94.84% | 90.67% | 80.22% |
-| IMDB classification | 4K | Macro-F1 | 94.29% | 90.06% | 80.10% |
-| WikiText-2 MLM | 1K | Top-1 | 63.80% | 59.95% | 69.79% |
-| WikiText-2 MLM | 2K | Top-1 | 64.46% | 60.29% | 71.10% |
-| WikiText-2 MLM | 4K | Top-1 | 64.69% | 60.22% | 71.62% |
+| Task | Context cap | Metric | Baseline | HSSS | HSSS (SFT) | HSSS pruning | HSSS (SFT) pruning |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| IMDb | 1024 | Macro-F1 | 94.275% | 90.064% | 93.017% | 80.111% | 78.844% |
+| IMDb | 2048 | Macro-F1 | 94.287% | 90.035% | 92.937% | 80.101% | 78.834% |
+| WikiText-2 | 1024 | MLM Top-1 | 64.007% | 60.087% | 63.977% | 69.790% | 69.525% |
+| WikiText-2 | 2048 | MLM Top-1 | 64.636% | 60.388% | 64.291% | 71.096% | 70.912% |
+| WikiText-2 | 4096 | MLM Top-1 | 64.797% | 60.409% | 64.420% | 71.622% | 71.528% |

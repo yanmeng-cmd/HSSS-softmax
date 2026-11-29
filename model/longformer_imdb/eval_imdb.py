@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from pathlib import Path
+
+import torch
 
 try:
     from .imdb_eval import (
@@ -69,7 +72,7 @@ def main() -> None:
         default="original",
         help="length ordering can accelerate batch_size > 1 by reducing padding",
     )
-    parser.add_argument("--max-length", type=int, default=4096)
+    parser.add_argument("--max-length", type=int, default=2048, choices=(1024, 2048))
     parser.add_argument("--max-samples", type=int, default=0, help="0 means full split")
     parser.add_argument(
         "--sample-mode",
@@ -87,7 +90,15 @@ def main() -> None:
     parser.add_argument("--torch-num-threads", type=int, default=12)
     parser.add_argument("--torch-inter-op-threads", type=int, default=2)
     parser.add_argument("--output", type=str, default="")
+    parser.add_argument("--include-sft", action="store_true")
+    parser.add_argument("--sft-model", default="")
+    parser.add_argument("--adaptation-steps", type=int, default=256)
     args = parser.parse_args()
+    if args.include_sft and args.model_dtype not in ("auto", "float32", "fp32"):
+        parser.error("SFT comparison requires MODEL_DTYPE=float32")
+    if args.include_sft:
+        args.compare = True
+        args.model_dtype = "float32"
 
     if args.batch_size <= 0:
         raise ValueError("--batch-size must be positive")
@@ -96,6 +107,9 @@ def main() -> None:
 
     set_torch_threads(args.torch_num_threads, args.torch_inter_op_threads)
     device = resolve_device(args.device)
+    if device.type == "cuda":
+        from longformer_common.cuda_softmax import enable_cuda_hsss
+        enable_cuda_hsss()
     model, tokenizer = load_model_and_tokenizer(
         args.model,
         local_files_only=args.local_files_only,
@@ -123,7 +137,7 @@ def main() -> None:
 
     results = []
     exact_result = None
-    for profile in parse_profiles(args.compare, args.profiles, args.hardware_profile):
+    for profile in parse_profiles(args.compare or args.include_sft, args.profiles, args.hardware_profile):
         result = evaluate_profile(
             model,
             tokenizer,
@@ -139,6 +153,28 @@ def main() -> None:
         if profile == "exact":
             exact_result = result
         results.append(result)
+
+    if args.include_sft:
+        if args.profiles != "exact" and args.profiles:
+            raise ValueError("SFT comparison uses --compare and one hardware profile")
+        if args.model_dtype not in ("auto", "float32", "fp32"):
+            raise ValueError("SFT comparison requires float32 model weights")
+        from transformers import AutoModelForSequenceClassification
+        from longformer_common.adaptation import ensure_checkpoint
+        try:
+            from .imdb_eval import latest_or_repo_model
+        except ImportError:
+            from imdb_eval import latest_or_repo_model
+        source = latest_or_repo_model(args.model, args.local_files_only)
+        checkpoint = ensure_checkpoint("imdb", source, tokenizer, args, device, args.hardware_profile)
+        args.sft_model = str(checkpoint)
+        adapted = AutoModelForSequenceClassification.from_pretrained(
+            checkpoint, local_files_only=True, torch_dtype=torch.float32).to(device).eval()
+        result = evaluate_profile(adapted, tokenizer, rows, args.hardware_profile, device,
+                                  args.batch_size, max_length, args.global_attention, args.input_format)
+        result = replace(result, profile="HSSS (SFT)")
+        results.append(result)
+        print_result(result, exact_result=exact_result)
 
     print("\nsummary:")
     for result in results:

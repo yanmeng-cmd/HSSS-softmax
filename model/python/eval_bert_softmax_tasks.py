@@ -823,107 +823,105 @@ def parse_args() -> argparse.Namespace:
         "--tasks",
         type=str,
         default="sst2,rte,mrpc",
-        help="逗号分隔任务列表，例如 sst2,rte,mrpc,squad",
+        help='Tasks.',
     )
     parser.add_argument(
         "--profiles",
         type=str,
         default="exact,doc_adaptive_desc9_q7_special4",
         help=(
-            "逗号分隔 softmax 配置列表，例如 "
-            "exact,doc_adaptive_desc9_q7_special4 或 "
-            "exact,doc_adaptive_desc9_q7_special4_block4"
+            'Profiles.'
         ),
     )
-    parser.add_argument("--max-samples", type=int, default=128, help="每个任务最多评估多少条样本")
-    parser.add_argument("--batch-size", type=int, default=8, help="推理批大小")
+    parser.add_argument("--max-samples", type=int, default=128, help='Max samples.')
+    parser.add_argument("--batch-size", type=int, default=8, help='Batch size.')
     parser.add_argument(
         "--task-workers",
         type=int,
         default=1,
-        help="按 task 并行评估的进程数；同一 task 内 profile 仍串行以复用模型和数据",
+        help='Task workers.',
     )
     parser.add_argument(
         "--run-workers",
         type=int,
         default=1,
-        help="按 task x profile 独立并行的进程数；并行度更高，但每个作业都会单独加载模型和数据",
+        help='Run workers.',
     )
     parser.add_argument(
         "--auto-workers",
         action="store_true",
-        help="自动选择保守并行度，默认给系统保留一部分 CPU 余量",
+        help='Auto workers.',
     )
     parser.add_argument(
         "--reserve-cpus",
         type=int,
         default=2,
-        help="自动并行时至少预留多少个 CPU 给系统和其它任务",
+        help='Reserve cpus.',
     )
     parser.add_argument(
         "--max-auto-workers",
         type=int,
         default=3,
-        help="自动并行时的最大 worker 数；设为 0 表示只受 CPU/任务数限制",
+        help='Max auto workers.',
     )
-    parser.add_argument("--max-length", type=int, default=128, help="tokenizer 最大长度")
-    parser.add_argument("--qa-max-length", type=int, default=384, help="SQuAD 特征最大长度")
-    parser.add_argument("--qa-doc-stride", type=int, default=128, help="SQuAD context 滑窗步长")
-    parser.add_argument("--qa-n-best-size", type=int, default=20, help="SQuAD 解码保留的候选跨度数")
-    parser.add_argument("--qa-max-answer-length", type=int, default=30, help="SQuAD 最大答案跨度长度")
+    parser.add_argument("--max-length", type=int, default=128, help='Max length.')
+    parser.add_argument("--qa-max-length", type=int, default=384, help='Qa max length.')
+    parser.add_argument("--qa-doc-stride", type=int, default=128, help='Qa doc stride.')
+    parser.add_argument("--qa-n-best-size", type=int, default=20, help='Qa n best size.')
+    parser.add_argument("--qa-max-answer-length", type=int, default=30, help='Qa max answer length.')
     parser.add_argument(
         "--tokenize-workers",
         type=int,
         default=0,
-        help="tokenize/map 进程数；0 表示按当前并行度自动选择保守值",
+        help='Tokenize workers.',
     )
     parser.add_argument(
         "--qa-postprocess-workers",
         type=int,
         default=0,
-        help="SQuAD 后处理线程数；0 表示按当前并行度自动选择保守值",
+        help='Qa postprocess workers.',
     )
     parser.add_argument(
         "--qa-inference-workers",
         type=int,
         default=0,
-        help="SQuAD 单个 profile 的 feature 分片并行进程数；0 表示仅在单任务单近似 profile 时自动启用",
+        help='Qa inference workers.',
     )
     parser.add_argument("--device", choices=("cpu",), default="cpu")
     parser.add_argument(
         "--input-format",
         choices=("fp16", "bf16"),
         default="bf16",
-        help="任务级 attention score 动态范围较大，默认用 bf16 以避免 fp16 溢出",
+        help='Input format.',
     )
     parser.add_argument(
         "--torch-threads",
         type=int,
         default=0,
-        help="每个评测进程内部的 PyTorch CPU 线程数；0 表示自动按并行度分配",
+        help='Torch threads.',
     )
     parser.add_argument(
         "--torch-interop-threads",
         type=int,
         default=1,
-        help="每个评测进程的 PyTorch inter-op 线程数",
+        help='Torch interop threads.',
     )
-    parser.add_argument("--output-json", type=str, help="把汇总结果写到 JSON 文件")
+    parser.add_argument("--output-json", type=str, help='Output json.')
     parser.add_argument(
         "--progress-interval-sec",
         type=float,
         default=30.0,
-        help="进度打印时间间隔（秒）；后台跑时可配合 tail -f 观察",
+        help='Progress interval sec.',
     )
     parser.add_argument(
         "--collect-softmax-stats",
         action="store_true",
-        help="额外统计 attention softmax 行级 KL/topk；会显著拖慢任务级评测",
+        help='Collect softmax stats.',
     )
     parser.add_argument(
         "--scan-diff-only",
         action="store_true",
-        help="不算任务指标，只扫描 exact 与近似 softmax 下预测是否变化",
+        help='Scan diff only.',
     )
     return parser.parse_args()
 

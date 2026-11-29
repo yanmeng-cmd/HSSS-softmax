@@ -159,6 +159,8 @@ def resolve_device(device_name: str) -> torch.device:
 
 
 def latest_or_repo_model(model_repo: str, local_files_only: bool) -> str:
+    if Path(model_repo).expanduser().is_dir():
+        return str(Path(model_repo).expanduser().resolve())
     cached = cached_model_path(model_repo)
     if cached.exists() and cached.is_dir():
         return str(cached)
@@ -173,8 +175,10 @@ def load_model_and_tokenizer(model_repo: str, local_files_only: bool, model_dtyp
     source = latest_or_repo_model(model_repo, local_files_only=local_files_only)
     dtype = resolve_torch_dtype(model_dtype)
     print(f"Loading {source}...")
-    tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=local_files_only, use_fast=True)
-    model_kwargs = {"local_files_only": local_files_only}
+    from longformer_common import MODEL_REVISIONS
+    revision = MODEL_REVISIONS.get(source)
+    tokenizer = AutoTokenizer.from_pretrained(source, local_files_only=local_files_only, use_fast=True, revision=revision)
+    model_kwargs = {"local_files_only": local_files_only, "revision": revision}
     if dtype is not None:
         model_kwargs["torch_dtype"] = dtype
     model = AutoModelForSequenceClassification.from_pretrained(source, **model_kwargs)

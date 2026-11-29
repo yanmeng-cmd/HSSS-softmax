@@ -60,9 +60,13 @@ def configure_environment() -> None:
 
 
 def cached_model_path(model_repo: str) -> Path:
-    """Return the latest downloaded model snapshot if it exists."""
+    """Return the pinned snapshot, or the latest cached custom-model snapshot."""
     repo_cache_name = "models--" + model_repo.replace("/", "--")
     snapshots_dir = HF_HUB_CACHE_DIR / repo_cache_name / "snapshots"
+    from longformer_common import MODEL_REVISIONS
+    revision = MODEL_REVISIONS.get(model_repo)
+    if revision:
+        return snapshots_dir / revision
     if not snapshots_dir.exists():
         return snapshots_dir
     snapshots = sorted(
